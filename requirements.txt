@@ -1,0 +1,8 @@
+streamlit>=1.50
+pandas
+numpy
+scipy
+plotly
+yfinance
+openpyxl
+jinja2
