@@ -237,7 +237,7 @@ def evt(loss):
     # Block Minima: minimum return per blok = maksimum loss per blok
     z = loss[: N // BLOK * BLOK].reshape(-1, BLOK).max(axis=1)
     s0 = np.sqrt(6) * np.std(z, ddof=1) / np.pi
-    (mu, sg, xi), _ = mle(gev_nll, [np.mean(z) - 0.5772 * s0, s0, 0.1], z)
+    (mu, sg, xi), ll_gev = mle(gev_nll, [np.mean(z) - 0.5772 * s0, s0, 0.1], z)
     # Peaks Over Threshold: k = 10% x N, u = loss urutan ke-(k+1)
     u = np.sort(loss)[::-1][int(0.10 * N)]
     y = loss[loss > u] - u
