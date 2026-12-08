@@ -245,12 +245,8 @@ def evt(loss):
     (sp, xp), ll_gpd = mle(gpd_nll, [0.5 * mb * (mb ** 2 / vb + 1), 0.5 * (1 - mb ** 2 / vb)], y)
     ks_gev = uji_ks(z, lambda v: genextreme.cdf(v, -xi, mu, sg))
     ks_gpd = uji_ks(y, lambda v: genpareto.cdf(v, xp, 0, sp))
-    # AIC pada data yang sama (loss > u); F(x) = G(x)^(1/b)
-    x = loss[loss > u]
-    logf = (-np.log(BLOK) + (1 / BLOK - 1) * genextreme.logcdf(x, -xi, mu, sg)
-            + genextreme.logpdf(x, -xi, mu, sg))
-    log_sf = np.log1p(-np.exp(genextreme.logcdf(u, -xi, mu, sg) / BLOK))
-    aic = {"GEV": -2 * np.sum(logf - log_sf) + 2 * 3, "GPD": -2 * ll_gpd + 2 * 2}
+    # Pers. 2.28: AIC = -2 log(L) + 2k
+    aic = {"GEV": -2 * ll_gev + 2 * 3, "GPD": -2 * ll_gpd + 2 * 2}
     lolos = [n for n, k in (("GEV", ks_gev), ("GPD", ks_gpd)) if k["lolos"]]
     return dict(N=N, z=z, mu=mu, sg=sg, xi=xi, u=u, y=y, Nu=len(y), sp=sp, xp=xp,
                 ks_gev=ks_gev, ks_gpd=ks_gpd, aic=aic,
