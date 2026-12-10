@@ -249,7 +249,7 @@ def evt(loss):
     aic = {"GEV": -2 * ll_gev + 2 * 3, "GPD": -2 * ll_gpd + 2 * 2}
     lolos = [n for n, k in (("GEV", ks_gev), ("GPD", ks_gpd)) if k["lolos"]]
     return dict(N=N, z=z, mu=mu, sg=sg, xi=xi, u=u, y=y, Nu=len(y), sp=sp, xp=xp,
-                ks_gev=ks_gev, ks_gpd=ks_gpd, aic=aic,
+                ks_gev=ks_gev, ks_gpd=ks_gpd, aic=aic, ll_gev=ll_gev, ll_gpd=ll_gpd,
                 best=min(lolos, key=aic.get) if lolos else None)
 
 def hitung_var(E, metode, c):
@@ -409,6 +409,8 @@ def optimasi():
     pas = c.where(np.triu(np.ones(c.shape, bool), 1)).stack().dropna()
     arti(f"korelasi tertinggi pada **{' - '.join(pas.idxmax())}** ({idn(pas.max(), 3)}) dan terendah pada "
          f"**{' - '.join(pas.idxmin())}** ({idn(pas.min(), 3)}). Korelasi yang rendah membuka peluang diversifikasi.")
+    st.markdown("**Matriks varians-kovarians**")
+    tabel(M["cov"].style.format("{:.6f}"))
 
     bagian("4. Efficient Frontier dan Portofolio Optimal")
     o = fr.loc[best]
@@ -475,12 +477,13 @@ def optimasi():
     kartu(k[1], "Dana terpakai", rp(terpakai), f"{int(t.Lot.sum()):,} lot".replace(",", "."), TEAL)
     kartu(k[2], "Sisa dana", rp(H["dana"] - terpakai), "akibat pembulatan lot", EMAS)
     st.write("")
-    tt = t.copy()
-    for kol in tt.columns:
-        if "(Rp)" in kol:
-            tt[kol] = tt[kol].map(rp)
-    tt = tt.rename(columns=lambda nama: nama.replace(" (Rp)", ""))
-    tabel(tt.style.format({"Bobot": "{:.4f}%", "Lot": "{:,.0f}", "Lembar": "{:,.0f}"}))
+    tl = pd.DataFrame({"Saham": t.index,
+                       "Dana Investasi Awal": rp(H["dana"]),
+                       "Bobot": t["Bobot"].map(lambda v: f"{v:.4f}%").values,
+                       "Harga per Lot": t["Harga per lot (Rp)"].map(rp).values,
+                       "Lot": t["Lot"].map(lambda v: f"{v:,.0f}").values,
+                       "Pembagian Dana": t["Dana terpakai (Rp)"].map(rp).values})
+    tabel(tl, hide_index=True)
     arti(f"dengan dana {rp(H['dana'])}, dana dibagi sesuai bobot lalu dibulatkan ke bawah menjadi lot "
          f"(1 lot = 100 lembar) berdasarkan harga penutupan terakhir ({H['close'].index[-1]:%d %b %Y}). "
          f"Total dana yang terpakai {rp(terpakai)} dan sisa {rp(H['dana'] - terpakai)} karena pembelian harus "
@@ -591,9 +594,8 @@ def risiko():
 
     bagian("6. Perhitungan Value at Risk")
     tabel(pd.DataFrame({"Pendekatan": ["Block Minima (GEV)", "Peaks Over Threshold (GPD)"],
-                        "Parameter (k)": [3, 2], "AIC": [E["aic"]["GEV"], E["aic"]["GPD"]],
-                        "Lolos K-S": ["Ya" if E[n]["lolos"] else "Tidak" for n in ("ks_gev", "ks_gpd")]}),
-          hide_index=True)
+                        "Log-likelihood": [E["ll_gev"], E["ll_gpd"]],
+                        "AIC": [E["aic"]["GEV"], E["aic"]["GPD"]]}), hide_index=True)
     best = E["best"]
     if best is None:
         st.error("Tidak ada distribusi yang lolos uji K-S, sehingga VaR EVT tidak dihitung.")
@@ -606,11 +608,11 @@ def risiko():
     tv = pd.DataFrame({"Kepercayaan": [f"{c:.0%}" for c in KONF], "VaR harian": v * 100,
                        "VaR harian (Rp)": v * H["dana"], "VaR tahunan": v * np.sqrt(HARI) * 100,
                        "VaR tahunan (Rp)": v * np.sqrt(HARI) * H["dana"]})
-    tt = tv.copy()
-    for kol in ["VaR harian (Rp)", "VaR tahunan (Rp)"]:
-        tt[kol] = tt[kol].map(rp)
-    tt = tt.rename(columns={"VaR harian (Rp)": "Nominal VaR harian", "VaR tahunan (Rp)": "Nominal VaR tahunan"})
-    tabel(tt.style.format("{:.4f}%", subset=["VaR harian", "VaR tahunan"]), hide_index=True)
+    tv_tampil = pd.DataFrame({"Tingkat kepercayaan": tv["Kepercayaan"],
+                              "VaR tahunan": tv["VaR tahunan"].map(lambda x: f"{x:.4f}%"),
+                              "Dana investasi": rp(H["dana"]),
+                              "VaR tahunan ": tv["VaR tahunan (Rp)"].map(rp)})
+    tabel(tv_tampil, hide_index=True)
     urut = [2, 1, 0]   # 99%, 95%, 90%
     fig = go.Figure(go.Bar(x=[f"Kepercayaan {KONF[n]:.0%}" for n in urut], y=[v[n] * H["dana"] for n in urut],
                            marker_color=[NAVY, BIRU, TEAL], text=[rp(v[n] * H["dana"]) for n in urut],
