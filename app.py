@@ -238,8 +238,8 @@ def evt(loss):
     z = loss[: N // BLOK * BLOK].reshape(-1, BLOK).max(axis=1)
     s0 = np.sqrt(6) * np.std(z, ddof=1) / np.pi
     (mu, sg, xi), ll_gev = mle(gev_nll, [np.mean(z) - 0.5772 * s0, s0, 0.1], z)
-    # Peaks Over Threshold: k = 10% x N, u = loss urutan ke-(k+1)
-    u = np.sort(loss)[::-1][int(0.10 * N)]
+    # Peaks Over Threshold: k = N // BLOK (= jumlah blok GEV), u = loss urutan ke-(k+1)
+    u = np.sort(loss)[::-1][N // BLOK]
     y = loss[loss > u] - u
     mb, vb = np.mean(y), np.var(y, ddof=1)
     (sp, xp), ll_gpd = mle(gpd_nll, [0.5 * mb * (mb ** 2 / vb + 1), 0.5 * (1 - mb ** 2 / vb)], y)
@@ -586,7 +586,8 @@ def risiko():
     grafik(fig, "Loss portofolio dan threshold", yaxis_title="Loss")
     tabel(pd.DataFrame({"Threshold (u)": [E["u"]], "Nᵤ": [E["Nu"]], "Shape (ξ)": [E["xp"]],
                         "Scale (σ)": [E["sp"]]}), hide_index=True)
-    arti(f"threshold **{pc(E['u'], 4)}** ditentukan dengan k = 10% × N, menghasilkan **{E['Nu']} exceedance**. "
+    arti(f"threshold **{pc(E['u'], 4)}** ditentukan dengan k = ⌊N / m⌋ (sama dengan jumlah blok pada Block Minima), "
+         f"menghasilkan **{E['Nu']} exceedance**. "
          f"ξ = {idn(E['xp'], 4)} " + ("menunjukkan ekor kerugian tebal." if E["xp"] > 0 else "menunjukkan ekor terbatas."))
 
     bagian("5. Uji Kolmogorov-Smirnov GPD")
