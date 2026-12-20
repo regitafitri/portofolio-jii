@@ -147,25 +147,44 @@ def markowitz(R, rf_d):
     S, m, n = cov.values, mu.values, R.shape[1]
     w0 = np.repeat(1 / n, n)
 
-    def solve(target=None, start=w0):
+        def solve(target=None, start=w0, ftol=1e-14):
         cons = [{"type": "eq", "fun": lambda w: np.sum(w) - 1}]                       # 2.9
         if target is not None:
             cons.append({"type": "eq", "fun": lambda w: 1e3 * (w @ m - target)})      # 2.11
         return minimize(lambda w: 1e4 * (w @ S @ w), start, method="SLSQP",           # 2.8
                         bounds=[(0, 1)] * n, constraints=cons,                        # 2.10
-                        options={"ftol": 1e-14, "maxiter": 2000})
+                        options={"ftol": ftol, "maxiter": 2000})
 
     def bersih(w):
         w = np.clip(w, 0, 1)
         return w / w.sum()
 
+    def sudut(i):                                   # portofolio 100% pada satu saham
+        w = np.zeros(n); w[i] = 1.0
+        return w
+
     def bangun(targets, start):
         hasil, prev = [], start
         for t in targets:
-            r = solve(t, prev)
-            if r.success:
-                prev = bersih(r.x)
-                hasil.append((t, prev, float(prev @ m), float(np.sqrt(prev @ S @ prev))))
+            w = None
+            # ujung kurva: target = return saham tertinggi/terendah -> satu-satunya solusi 100% saham itu
+            if abs(t - m.max()) < 1e-12:
+                w = sudut(int(np.argmax(m)))
+            elif abs(t - m.min()) < 1e-12:
+                w = sudut(int(np.argmin(m)))
+            else:
+                for ftol in (1e-14, 1e-12, 1e-10, 1e-8):          # ketat dulu, longgarkan bertahap
+                    for st in (prev, w0):                          # coba juga titik awal bobot sama rata
+                        r = solve(t, st, ftol)
+                        if r.success and abs(r.x @ m - t) < 1e-9:  # konvergen DAN target terpenuhi
+                            w = bersih(r.x)
+                            break
+                    if w is not None:
+                        break
+            if w is None:
+                continue
+            prev = w
+            hasil.append((t, prev, float(prev @ m), float(np.sqrt(prev @ S @ prev))))
         return hasil
 
     w_gmv = bersih(solve().x)
