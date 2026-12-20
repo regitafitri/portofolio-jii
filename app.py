@@ -147,7 +147,7 @@ def markowitz(R, rf_d):
     S, m, n = cov.values, mu.values, R.shape[1]
     w0 = np.repeat(1 / n, n)
 
-        def solve(target=None, start=w0, ftol=1e-14):
+    def solve(target=None, start=w0, ftol=1e-14):
         cons = [{"type": "eq", "fun": lambda w: np.sum(w) - 1}]                       # 2.9
         if target is not None:
             cons.append({"type": "eq", "fun": lambda w: 1e3 * (w @ m - target)})      # 2.11
